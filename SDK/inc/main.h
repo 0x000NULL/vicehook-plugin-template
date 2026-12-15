@@ -35,6 +35,7 @@ VH_API BOOL nativeExists(uint64_t id);
 // ---- Keyboard and pad -----------------------------------------------------
 // Called on the script thread for each key transition while the game window
 // has focus. Same signature as Script Hook V's KeyboardHandler. Pad buttons
+// also arrive while the game is in plain view behind another program (gameInView). Pad buttons
 // (see getPadState: XInput, and SDL 3 under larp) arrive here too, as VK_GAMEPAD_A ... VK_GAMEPAD_VIEW
 // (winuser.h): A B X Y, the shoulders, the triggers, the d-pad, Menu and View.
 // No keys reach plugins while ViceHook's console is open.
@@ -52,6 +53,12 @@ VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.7.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
+// The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
+// held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into OUT,
+// cut to CAP bytes; returns the whole length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C,
+// a dead key, a pad button). Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
+// (GetProcAddress for older ones).
+VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
 // through SDL 3 (larp), the pads it sees, PlayStation pads included. Same layout
@@ -76,9 +83,16 @@ VH_API BOOL getPadState(VhPad* out);
 VH_API void drawRect(float x, float y, float w, float h, uint32_t rgba);
 // size: text height as a fraction of window height. align: 0 left, 1 centre, 2 right.
 VH_API void drawText(const char* utf8, float x, float y, float size, uint32_t rgba, int align);
+// How wide drawText draws that text at that size, as a fraction of the window's width (x units), trailing spaces
+// included: measured with the font and the text path the overlay uses here (DirectWrite, or GDI where it draws in
+// software). 0 for an empty text, and until ViceHook has found the game window (a moment after it starts). The
+// answer changes with the window's size (pixels are rounded, and text is never under 6 pixels high): measure again
+// after a resize rather than keeping it. Any thread. Since ViceHook 0.10.0 (GetProcAddress for older ones).
+VH_API float getTextWidth(const char* utf8, float size);
 // A PNG, JPEG, BMP, GIF or TIFF file; a relative path is relative to ViceHook's
 // folder. Returns a texture id for drawImage, or -1 when the file isn't there.
-// Load once, draw every frame.
+// Load once, draw every frame. The same path again gives the same id. At most 64 images stay decoded: one not
+// drawn for a while is decoded again when next drawn.
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1.
 VH_API void drawImage(int texture, float x, float y, float w, float h, float opacity);
@@ -89,10 +103,29 @@ VH_API void showNotification(const char* utf8);
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
 // scriptWait. Model keys are the game's 64-bit keys (GET_ENTITY_MODEL in the console shows one), not 32-bit
-// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why.
+// hashes. FALSE when the game refused it or this game build is unknown; ViceHook.log says why. spawnPed shows the new
+// ped (SET_ENTITY_VISIBLE): the game creates it hidden.
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out);
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out);
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out);
+// Map markers (blips), script thread only. mapMarkerAdd puts one at a position, mapMarkerAddForEntity one that
+// ViceHook moves to the entity every frame (when the entity is gone it stays at its last place: remove it); both
+// return the game's marker id, 0 when the game made none. style is the joaat of a blip style name in lowercase, 0 for
+// the pin; the four below were seen drawn on the map and the minimap (2026-12-15), and a style can make a marker
+// that is not drawn (BLIP_STYLE_ENEMY, BLIP_STYLE_PLAYER_VISIBLE did). mapMarkerMove (which ends following) and
+// mapMarkerRemove take only ids these two returned and say FALSE otherwise. A plugin reload removes every marker.
+// Since ViceHook 0.10.0 (GetProcAddress for older ones).
+#define VH_MARKER_WAYPOINT 0x85C4987Bu   // BLIP_STYLE_WAYPOINT: a green pin
+#define VH_MARKER_FRIENDLY 0xFAAB68A9u   // BLIP_STYLE_FRIENDLY: a small blue dot
+#define VH_MARKER_OBJECTIVE 0x1857A152u  // BLIP_STYLE_OBJECTIVE: a pink dot
+#define VH_MARKER_SAFEHOUSE 0xFA79D23Fu  // BLIP_STYLE_SAFEHOUSE: the safehouse icon, named "Safehouse" on the map
+VH_API int mapMarkerAdd(Vector3 pos, uint32_t style);
+VH_API int mapMarkerAddForEntity(Entity entity, uint32_t style);
+VH_API BOOL mapMarkerMove(int id, Vector3 pos);
+VH_API BOOL mapMarkerRemove(int id);
+// A marker's name on the map: label is the joaat of a text label's key (CT_CONTACTS shows "Contacts"), so the
+// text is one the game has. FALSE for an id mapMarkerAdd did not give. The game has no return value for it.
+VH_API BOOL mapMarkerName(int id, uint32_t label);
 // Gives a ped one weapon, as the game's own weapon cheats do, and waits for it (a few frames): only from a script
 // fiber. weaponKey is the 32-bit joaat of the uppercase WEAPONSPEC_* name (WEAPONSPEC_PISTOL_SERVICE_DEFAULT,
 // 0x63701876, is the Duke 1922), the key HAS_PED_GOT_WEAPON and SET_CURRENT_PED_WEAPON take too. FALSE when the
@@ -123,6 +156,30 @@ VH_API BOOL addStoryCash();
 // CAP bytes. Returns 1 when no output line is an error. Build 1.0.2.1 only; script thread only (from a script
 // fiber). Since ViceHook 0.6.0: look it up with GetProcAddress to also run under older builds.
 VH_API int flowRun(const char* line, char* out, int cap);
+// The story flow's state without reading flowRun's English lines: running is the flow controller's IsRunning (what
+// `flow ctl` shows), ticking is FALSE while the game holds the runner (in the live tests: for as long as a mission was
+// in progress; `flow pass` and `flow post` then answer "the runner is paused") and while the flow is stopped, busy is
+// TRUE while a flow jump runs, activeNodes is how many nodes are active. FALSE, OUT all zero, when the flow can't be
+// read: an unknown game build, no flow yet (still loading), or a frame whose script thread doesn't run the story
+// program (try again the next frame). Each call searches the script heaps for the flow, as every `flow` command does:
+// ask a few times a second, not every frame. ViceHook.log says why a call failed, once per reason.
+typedef struct VhFlow {
+    BOOL running, ticking, busy;
+    int activeNodes;
+} VhFlow;
+VH_API BOOL getFlowState(VhFlow* out);
+// StopFlow (RUN FALSE) or StartFlow (RUN TRUE), as `flow stop` and `flow start`; TRUE when IsRunning then reads as
+// asked (nothing is called when it already does). Unlike the console it refuses, FALSE, to start while ticking is
+// FALSE (StartFlow under a mission in progress forces the runner on: the game then stopped autosaving) unless its own
+// last call stopped the flow while it ticked (a stop clears ticking too) and nothing started it since, and to do
+// either while busy. So it starts a flow it stopped, not one `flow stop` or the game stopped, nor one it stopped during
+// a mission. FALSE too whenever getFlowState would be.
+VH_API BOOL setFlowRunning(BOOL run);
+// The active nodes' ids (what `flow active` lists) into OUT, at most CAP; returns how many are active, or -1 when the
+// flow can't be read (as getFlowState, but any frame of the script thread will do). OUT may be null to count. The
+// three: build 1.0.2.1 only (gameStoryKnown), script thread only (from a script fiber). Since ViceHook 0.10.0
+// (GetProcAddress for older ones).
+VH_API int getFlowActiveNodes(uint32_t* out, int cap);
 
 // ---- Saves ----------------------------------------------------------------
 // Holds the game's own saves for MS more milliseconds; 0 lets them go. Held: its scripts' _QUEUE_SAVEGAME_OPERATION
@@ -141,6 +198,38 @@ VH_API void dropHeldSaves(uint32_t bits);
 // 0 when it is not, -1 when ViceHook can't tell (its engine pattern autosave_job was not found).
 // The three: since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API int autosaveRunning();
+// WATCHER is called after each call a game script makes to native ID, on the game thread that made it, with the
+// arguments as passed (ARGS, ARGC cells) and the result cells (RET; null for a native that returns nothing). A pointer
+// argument still points at the game's buffer, filled by then: this is how a plugin reads what a native gave a game
+// script. Calls by ViceHook and plugins are not shown. The game runs its scripts on several worker threads, so a
+// watcher can run on several threads at once, while the plugin's own script runs: guard what it shares with them (an
+// atomic, or a lock held only for a copy). It must return at once: no natives (refused there, nothing happens), no
+// waiting, no locks a script fiber holds for long. It must not write through ARGS, RET or the pointers in them. A
+// watcher that faults is dropped (logged). Up to four watchers per native; the same one twice is one. FALSE when the
+// native is unknown, is PLAYER_PED_ID (ViceHook's own hook), or can't be hooked. A reload forgets every watcher:
+// register again from ScriptMain. Script thread only (from a script fiber). Since ViceHook 0.10.0 (GetProcAddress for
+// older ones).
+typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
+VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
+
+// ---- The in-game phone ------------------------------------------------------
+// A tile of the plugin's own on the phone's home screen, after the game's, each time the phone is opened from now
+// on (a phone that is open shows it the next time). ID is the app id the tile carries: the game sends it on the
+// CELLPHONE script event channel when the tile gets focus (ITEM_FOCUSED), so pick one no game app has (theirs are the
+// joaat of names such as "camera"). ICON is the name64 of a tiled texture's name (APP_ICON_CAMERA's is
+// 0xC25D6A6B7CA1E49F). The game knows nothing else about the app: it shows no name for it, and selecting it opens
+// nothing unless the plugin (or a UI mod) reacts to the focus and select events itself. Adding an id again changes
+// its icon. Up to six tiles, and only while the home screen has room (16 with the game's own). FALSE when ID is 0, six
+// are added, or this game build lacks what it needs. A reload removes every tile: add again from ScriptMain. This
+// creates objects in the game's script memory when the phone opens; if the game's list is not as ViceHook expects,
+// nothing is added and ViceHook.log says so once. Script thread only (from a script fiber). Since ViceHook
+// 0.10.0 (all three; GetProcAddress for older ones).
+VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon);
+// Takes the tile off again (from the next time the phone opens). FALSE when ID was not added.
+VH_API BOOL phoneAppRemove(uint32_t id);
+// How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
+// ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
+VH_API int phoneAppShown(uint32_t id);
 
 // ---- Misc -----------------------------------------------------------------
 // The game executable's PE timestamp (1794606036 = Xbox Series 1.0.2.1).
@@ -173,6 +262,16 @@ VH_API int getPatterns(char* out, int cap);
 // user's request, never from DllMain or every time a script starts: that would reload every plugin over and over.
 // A request made while a reload is loading the plugins is dropped.
 VH_API void pluginsReload();
+// HANDLER runs once, just before a reload (Insert, the console's `reload`, pluginsReload) unloads the plugin MODULE: on
+// the script thread, before the plugin's script is ended and its DLL_PROCESS_DETACH, so it can put the game back as it
+// found it (delete what it spawned, switch off what it switched on). Natives and the script-thread exports work in it.
+// It runs inside the game's frame, between two scriptWait calls of the plugin's own script: it must return within a few
+// milliseconds and can't wait. scriptWait returns at once in it, so the exports that wait (the spawn functions,
+// giveWeapon) are refused there (FALSE), and it must not wait on a lock or a thread either. A handler that faults is
+// logged and the reload goes on. Several handlers run in the order registered; a null one is ignored. Not run when the
+// game exits (ViceHook unloads nothing then), nor for a module ViceHook did not load itself. Register from DllMain or
+// any thread. Since ViceHook 0.10.0 (GetProcAddress for older ones).
+VH_API void unloadHandlerRegister(HMODULE module, void (*handler)());
 // The .asi files of the last load, in the order they were tried, loaded or not.
 VH_API int getPluginCount();
 // Plugin INDEX: its file name ("ViceMenu.asi", UTF-8) into NAME, cut to CAP bytes; ERROR gets 0 when it loaded, else
@@ -198,13 +297,15 @@ VH_API int getHookBuild(char* out, int cap);
 VH_API int getHookKey(int which);
 VH_API BOOL setHookKey(int which, int vk);
 VH_API void requestPluginReload();
-// Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame), as
-// ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch. Any thread. Since
-// ViceHook 0.9.1 (GetProcAddress for older ones).
+// Timings in ViceHook.log every 10 s: the game thread's share (keys and pads, plugins, the end of the frame) and the
+// overlay's repaints, as ViceHook.ini [debug] perf_log=1 does from the start. For a plugin's own performance switch.
+// Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones).
 VH_API void setPerfLog(BOOL on);
-// TRUE while the game is in front (a window of its process is the foreground window): keys and pad buttons reach
-// keyboardHandler only then. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones). Kerosene's ViceHook
-// build also says TRUE while the game is in plain view behind another program; that comes with its overlay changes.
+// TRUE while the game is in front (a window of its process is the foreground window), or while another program is in
+// front (Discord on a second monitor) but the game is in plain view: nothing of another program covers its picture.
+// Pad buttons reach keyboardHandler then too, and the overlay stays on the game; keyboard keys only with the game in
+// front. Any thread. Since ViceHook 0.9.1 (GetProcAddress for older ones); the game in plain view counts since
+// 0.10.0.
 VH_API BOOL gameInView();
 
 // ---- Exported by a plugin -------------------------------------------------
