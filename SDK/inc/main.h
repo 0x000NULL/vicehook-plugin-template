@@ -147,6 +147,8 @@ VH_API float getTextWidth(const char* utf8, float size);
 // For these requests only, -2 means the store is opening. Retry on a later frame,
 // never spin or pass a negative id to drawImage. -1 means unavailable.
 // ViceHook 0.11.0 and earlier only accept file paths.
+// Newer than ViceHook 0.15.0: game-picture:<name> loads any picture of the game's UI store as it is (its own size
+// and alpha) by the texture's name, game-picture:#<key> by its name64 key; the same -2 and -1 apply.
 VH_API int createTexture(const char* utf8Path);
 // h <= 0 keeps the image's aspect ratio. opacity 0..1. Newer than ViceHook 0.14.2: a GIF of several frames plays, as
 // browsers play it, and drawImageAdd plays it too (getImageInfo, drawImageFrame below).
@@ -314,6 +316,10 @@ VH_API void hudNoticeClear(int kind, int id);
 // characters), shown wherever the player is until hudPromptDelete. Its handle, or 0. hudPromptPressed: pressed since the
 // game's last prompt update (poll each frame); hudPromptShown: the game still has it.
 VH_API int hudPrompt(const char* text);
+// The same on another button: CONTROLACTION is the action's hash, as joaat("INPUT_CONTEXT_B") (also _X, _Y; _A is
+// hudPrompt's). Several at once, each on its own button, make a choice the player answers with one press. Newer than
+// ViceHook 0.15.0 (GetProcAddress for older ones).
+VH_API int hudPromptFor(const char* text, uint32_t controlAction);
 VH_API BOOL hudPromptPressed(int handle);
 VH_API BOOL hudPromptShown(int handle);
 VH_API void hudPromptDelete(int handle);
@@ -341,7 +347,8 @@ VH_API void outfitRelease(uint32_t outfit);
 VH_API BOOL timecycleSet(uint32_t modifier, float strength);
 VH_API void timecycleClear();
 // Money in story mode: the wallet (cash on hand, the current character's), Jason's stash, and the two bank accounts
-// (BuckMe checking and Family Savings). -1 when it can't be read (a build ViceHook doesn't know). Build 1.0.2.1.
+// (BuckMe checking and Family Savings), as the game totals them. -1 when it can't be read (a build ViceHook doesn't
+// know). Build 1.0.2.1.
 #define VH_MONEY_WALLET 0
 #define VH_MONEY_STASH 1
 #define VH_MONEY_CHECKING 2
@@ -541,6 +548,9 @@ VH_API int audioPlaying(int id);
 // How many samples it has played and the volume it plays at now (for audioPlayAt, after the distance). FALSE when ID
 // isn't a sound.
 VH_API BOOL audioState(int id, uint64_t* samplesPlayed, float* volume);
+// Moves a sound from audioPlayAt to POS, heard from there from the next frame. FALSE when ID isn't a sound or is
+// one from audioPlay. Any thread. Newer than ViceHook 0.15.0 (GetProcAddress for older ones).
+VH_API BOOL audioMove(int id, Vector3 pos);
 
 // ---- The game's frame ------------------------------------------------------
 // Drawing with Direct3D 12 in the game's own frame, before it is presented: what a game capture records. Since
