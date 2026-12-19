@@ -52,6 +52,11 @@ VH_API int catalogGet(const char* kind, char* out, int cap) { simCalled("catalog
 VH_API int catalogGetError(char* out, int cap) { simCalled("catalogGetError"); return {}; }
 VH_API int vehicleModFits(Vehicle vehicle, uint32_t part) { simCalled("vehicleModFits"); return {}; }
 VH_API BOOL vehiclePartValue(uint32_t part, uint32_t field, float* out) { simCalled("vehiclePartValue"); return {}; }
+VH_API int thumbGet(const char* kind, const char* key, int size) { simCalled("thumbGet"); return {}; }
+VH_API int thumbGetError(char* out, int cap) { simCalled("thumbGetError"); return {}; }
+VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) { simCalled("vehicleHandlingSet"); return {}; }
+VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) { simCalled("vehicleHandlingGet"); return {}; }
+VH_API void vehicleHandlingReset(Vehicle vehicle) { simCalled("vehicleHandlingReset"); }
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) { simCalled("pedBoneRotationSet"); return {}; }
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
@@ -82,6 +87,8 @@ VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) { simCalled("shopIte
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
+VH_API BOOL scriptSpawnCount(int kind, int* count, int* limit) { simCalled("scriptSpawnCount"); return {}; }
+VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap) { simCalled("scriptSpawnCounts"); return {}; }
 VH_API BOOL vehiclePlateGet(Vehicle v, char* out, int cap) { simCalled("vehiclePlateGet"); return {}; }
 VH_API BOOL vehiclePlateSet(Vehicle v, const char* text) { simCalled("vehiclePlateSet"); return {}; }
 VH_API int updatesState() { simCalled("updatesState"); return {}; }
