@@ -220,6 +220,28 @@ VH_API BOOL getImageInfo(int texture, int* width, int* height, int* frames, int*
 // plays it on its own clock (restarts it, pauses it, plays it backwards, ties it to a value). Any other picture: as
 // drawImage. A negative FRAME draws nothing.
 VH_API void drawImageFrame(int texture, int frame, float x, float y, float w, float h, float opacity);
+// Newer than ViceHook 0.18.0 (GetProcAddress for older ones). Any thread.
+// Part of a picture: the rectangle SX, SY, SW, SH of the texture, in its pixels (from its top left), drawn into x, y,
+// w, h as drawImage draws a whole one (h <= 0 keeps the part's aspect ratio). Nothing for a part of no size.
+VH_API void drawImagePart(int texture, float sx, float sy, float sw, float sh, float x, float y, float w, float h, float opacity);
+// The game's font glyphs and button icons as one picture with their places. The glyphs and icons are drawn from the
+// outlines in the player's own game files (gfxfontlib_efigs.gfx: 17 fonts; input_icons.gfx: 38 buttons named
+// Main_Button_<n>), which vicerpf copies out, so it needs vicerpf.exe and the game's folder as rpfModInstall does.
+// gameAtlas: 1 ready (the texture, the picture's size and the glyphs' size in pixels to the em), 0 being made (the
+// first call starts it, a few seconds; ask again on a later frame), -1 failed (gameAtlasError says why, and returns
+// the length of that text). The glyphs are white: draw them with drawImagePart. A place is in the picture's pixels;
+// for a glyph, originX and originY are where its pen point (on the baseline) is inside the place and advance is how
+// far the pen moves on, all at the atlas' size: scale them with the size you draw at.
+typedef struct VhAtlasPlace { int x, y, w, h; float originX, originY, advance; } VhAtlasPlace;
+VH_API int gameAtlas(int* texture, int* width, int* height, float* em);
+VH_API int gameAtlasError(char* out, int cap);
+// The fonts by index from 0 (FALSE past the last): name ("pricedown", "futura_book", ...), ascent and descent.
+VH_API BOOL gameAtlasFont(int index, char* name, int cap, float* ascent, float* descent);
+// A glyph by its font's name (case ignored) and character code; FALSE when the font lacks it.
+VH_API BOOL gameAtlasGlyph(const char* font, uint32_t code, VhAtlasPlace* out);
+// A button icon by name ("Main_Button_23"); the names by index from 0 with gameAtlasIconName (FALSE past the last).
+VH_API BOOL gameAtlasIcon(const char* name, VhAtlasPlace* out);
+VH_API BOOL gameAtlasIconName(int index, char* name, int cap);
 
 // ---- Spawning -------------------------------------------------------------
 // Creates an object, vehicle or ped and waits for it (a few frames): only from a script fiber, as it calls
@@ -291,6 +313,27 @@ VH_API int itemCount(Ped ped, uint32_t itemKey);
 // (an award gives a set of pieces). Its transaction id, or 0 when the game's checks refuse it (given already, closed) or
 // this build can't (getHookFeature); ViceHook.log says why. Script fiber only. Newer than 0.18.0.
 VH_API uint32_t itemAwardGrant(uint32_t award);
+// A shop's item list, as the game answers whether a shop offers an item: SHOP is the joaat key of a shop in
+// catalog_shop_sp (the gun counter 0x15812A9B), ITEM a catalogue item key, CATEGORY the key of the shop category it is
+// listed under. shopItemAdd puts an item in the list, shopItemRemove takes it out (CATEGORY 0: under any), until the
+// plugins reload, when the list goes back to the game's. shopItems copies the list into OUT as (item, category) pairs,
+// CAP pairs at most, and returns how many the list holds (-1 for no such shop). Script thread. Newer than 0.18.0.
+VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category);
+VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category);
+VH_API int shopItems(uint32_t shop, uint32_t* out, int cap);
+// The loose streamed files the game registered through vicerpf's mod loader (vicerpf_mods.dll under any name, vicerpf-modloader 0.2.2
+// or newer): models, map files, archetype files, clip dictionaries (TYPE 67), each with its name (no folder or
+// extension), the game's hashes, the streaming index it reads it by, and FLAGS (1 it replaced a game file of its name,
+// 2 it was added). TYPE 0 lists every type. Fills up to CAP into OUT and returns how many there are (0 before the game
+// has registered them), or -1 without that loader. Any thread. Newer than 0.18.0.
+#define VH_STREAM_CLIP_DICTIONARY 67
+typedef struct VhStreamFile {
+    char name[256];
+    uint32_t hash, type;
+    uint64_t key;
+    uint32_t index, flags;
+} VhStreamFile;
+VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap);
 // Every ped, vehicle or object the game has now, from its own entity pools: up to CAP handles into OUT, and how many
 // there are (more than CAP when OUT was too small; call with CAP 0 to count). -1 when this game build lacks what it
 // needs (getHookFeature("worldGetAll") is 0). Pickups are the ones the game's scripts made (CREATE_PICKUP's), as
@@ -391,7 +434,9 @@ VH_API void timecycleVarClear(uint32_t var);
 VH_API int64_t moneyGet(int which);
 // Pays AMOUNT (1 to 999,999,999) into the wallet the way the game pays money in, as a transaction of its own; a
 // negative AMOUNT takes it out the way the game takes it (FALSE when the wallet has less). Into the stash it is a
-// deposit as the game makes one (positive amounts only). The bank accounts are not done yet (FALSE).
+// deposit as the game makes one (positive amounts only). Into BuckMe checking it is the game's own deposit, up to
+// $16,777,216 at once, from a script fiber, and only once the save has the account (the game opens it at Buck Me, in
+// chapter 1; FALSE before that); newer than 0.18.0. Family Savings and taking out of the bank are not done yet (FALSE).
 // FALSE when it can't; ViceHook.log says why. Build 1.0.2.1.
 VH_API BOOL moneyAdd(int which, int64_t amount);
 
@@ -539,6 +584,27 @@ VH_API int autosaveRunning();
 // older ones).
 typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
 VH_API BOOL nativeWatch(uint64_t id, NativeWatcher watcher);
+
+// ---- Script access -------------------------------------------------------
+// The game's running scripts (story mode), from a script fiber; build 1.0.2.1. Newer than 0.18.0.
+// scriptList: the running script threads' ids and their scripts' 32-bit name hashes (HASHES may be null), up to CAP;
+// returns how many are running (more than CAP when some didn't fit), -1 off a script fiber or on a build ViceHook
+// doesn't know.
+VH_API int scriptList(uint32_t* ids, uint32_t* hashes, int cap);
+// Where a running script's statics are: those of MODULE (a program's 32-bit name hash) as the thread THREADID sees
+// them, or with MODULE 0 those of the thread's own script. NULL when the thread isn't running or doesn't use MODULE.
+// The memory is the game's and changes as the script runs: read it on a script fiber. Any thread.
+VH_API void* scriptStatics(uint32_t threadId, uint32_t module);
+// Calls the script function at OFFSET (its code offset) in PROGRAM (a program's 32-bit name hash, which the script
+// ViceHook runs in must import) with ARGC argument cells, and copies RETC result cells (up to 16) to RET. FALSE when it
+// can't, or the function faulted or didn't return; after that ViceHook refuses every later script call (the game's
+// script thread may be left mid-call: reload the game). Script fiber only.
+VH_API BOOL scriptFunctionCall(uint32_t program, uint32_t offset, const uint64_t* args, int argc, uint64_t* ret, int retc);
+// Runs one native as if the script thread THREADID called it (natives that ask "which script is this", such as
+// GET_HASH_OF_THIS_SCRIPT_NAME and GET_ID_OF_THIS_THREAD, answer for that thread), with ARGC argument cells (up to 32)
+// and RETC result cells (up to 4). FALSE when the thread isn't running, the native isn't in this build, or it faulted.
+// Script fiber only.
+VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* args, int argc, uint64_t* ret, int retc);
 
 // ---- The in-game phone ------------------------------------------------------
 // A tile of the plugin's own on the phone's home screen, after the game's, each time the phone is opened from now
