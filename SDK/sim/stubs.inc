@@ -120,6 +120,7 @@ VH_API BOOL gameImageSet(void* base, uint64_t size) { simCalled("gameImageSet");
 VH_API uint32_t outfitSave(Ped ped) { simCalled("outfitSave"); return {}; }
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit) { simCalled("outfitApply"); return {}; }
 VH_API void outfitRelease(uint32_t outfit) { simCalled("outfitRelease"); }
+VH_API int pedsDressed(Ped* out, int cap) { simCalled("pedsDressed"); return {}; }
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) { simCalled("timecycleSet"); return {}; }
 VH_API void timecycleClear() { simCalled("timecycleClear"); }
 VH_API BOOL timecycleVarGet(uint32_t var, float* value) { simCalled("timecycleVarGet"); return {}; }
@@ -156,6 +157,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) { simCalled("phoneAppAdd"); return {}; }
 VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}; }
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
+VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
+VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }
 VH_API int audioPlayAt(const wchar_t* path, Vector3 pos, float range, float volume, BOOL loop) { simCalled("audioPlayAt"); return {}; }
 VH_API int audioError(char* out, int cap) { simCalled("audioError"); return {}; }
