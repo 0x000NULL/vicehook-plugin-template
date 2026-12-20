@@ -646,6 +646,26 @@ VH_API BOOL textLabelSet(uint32_t label, const char* text);
 VH_API void textLabelClear(uint32_t label);
 VH_API int textLabelGet(uint32_t label, char* out, int cap);
 
+// Texture swaps: the bytes the game reads for a piece of a texture store (data\ttdb\...\*.ttpf), swapped. A read the
+// game asks for from the store file STORE (its name, as "ttdb_vehicles.ttpf"; null for any) at file OFFSET of STOREDSIZE
+// bytes, that fills SIZE bytes, gets the SIZE bytes at BYTES instead (copied here). Those are the bytes as the game holds them once read: tiled and not compressed, as vicerpf's texture encode
+// writes them for each piece. The texture shows them from the next time the game streams it in (a model not loaded yet,
+// or loaded again). A store texture is often shared by many models (most vehicle textures are), and the swap shows on
+// every model that uses it. Returns the swap's id, or 0 when the game's storage queue couldn't be hooked (ViceHook.log says
+// why). textureSwapRemove takes one away; a plugin's swaps go when it is reloaded. Any thread; newer than 0.24.0
+// (GetProcAddress).
+VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes);
+VH_API BOOL textureSwapRemove(int id);
+// The same for a whole texture from a PNG: the texture KEY (its 64-bit name, as vicerpf names store textures) of the
+// store STORE (its path in the game folder, as "data/ttdb/vehicles/ttdb_vehicles.ttpf") gets the picture in the PNG file
+// PNG (UTF-8 path, the texture's own width and height). vicerpf.exe makes the bytes (texture encode, vicerpf newer than
+// 0.6.0), which takes a second or more: call it from a thread of your own or at load, not every frame. Returns an id
+// for textureSwapRemove (all the texture's pieces go together), or 0 (ViceHook.log says why). Newer than 0.24.0.
+VH_API int textureReplace(const char* store, uint64_t key, const char* png);
+// How often the game has read a swap's pieces (all of textureReplace's), or -1 when no swap has that id (removed, or
+// its plugin reloaded). Newer than 0.24.0.
+VH_API int textureSwapReads(int id);
+
 // For a launcher or loader that maps the game itself, where the module list doesn't show it: BASE is the mapped game
 // executable and SIZE its SizeOfImage (64 MB or more). Call it once, after loading ViceHook.dll and before the game's
 // first code; ViceHook then uses that image instead of looking for one. FALSE when BASE is no image of SIZE or the
@@ -880,6 +900,17 @@ VH_API BOOL phoneAppRemove(uint32_t id);
 // How many times ViceHook has put the tile ID in the phone's list since it was added (once per phone open), -1 when
 // ID is not added. 0 after the phone was opened means the list was not as expected: the tile is not there.
 VH_API int phoneAppShown(uint32_t id);
+// The ids of the game's own tiles on the phone's home screen, as the list was last seen (the game builds it each time the
+// phone opens; tiles that plugins added with phoneAppAdd are left out): up to CAP of them into OUT, and how many there are,
+// so call it with CAP 0 to count. 0 until the phone has been opened. -1 when this build's phone isn't known or this isn't
+// the script thread (the first call starts the looking, so it needs the script thread). The ids are the joaat of names
+// such as "camera" and "settings". A reload stops the looking: call again from ScriptMain. Newer than 0.25.0.
+VH_API int phoneHomeApps(uint32_t* out, int cap);
+// The app id of the tile that last had focus on the phone's home screen, 0 when none has been seen (or the phone is not known).
+// It stays on that tile while the phone is in one of its apps. The first call starts the looking, as phoneHomeApps. ViceHook also
+// emits the event "phone_select" with {"focused":ID,"item":N,"home":BOOL} each time the player chooses an item of the phone
+// (ITEM_SELECTED on the CELLPHONE channel; HOME is true when the item last focused was a home tile), once the looking has started. Script thread for the first call, any thread after. Newer than 0.25.0.
+VH_API uint32_t phoneFocusedApp();
 // A screen of the plugin's own on the in-game phone. LAYER is a recorded layer (layerBegin, the drawing calls, layerEnd): it is
 // drawn on the phone's own screen while the phone is open, over what the game draws there, in the game's frame. The
 // screen is a 512 x 1024 picture: x and y of the layer run 0 to 1 across and down it, and a text size of 0.03 is 30 pixels.

@@ -124,6 +124,10 @@ VH_API void hudPromptDelete(int handle) { simCalled("hudPromptDelete"); }
 VH_API BOOL textLabelSet(uint32_t label, const char* text) { simCalled("textLabelSet"); return {}; }
 VH_API void textLabelClear(uint32_t label) { simCalled("textLabelClear"); }
 VH_API int textLabelGet(uint32_t label, char* out, int cap) { simCalled("textLabelGet"); return {}; }
+VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) { simCalled("textureSwapAdd"); return {}; }
+VH_API BOOL textureSwapRemove(int id) { simCalled("textureSwapRemove"); return {}; }
+VH_API int textureReplace(const char* store, uint64_t key, const char* png) { simCalled("textureReplace"); return {}; }
+VH_API int textureSwapReads(int id) { simCalled("textureSwapReads"); return {}; }
 VH_API BOOL gameImageSet(void* base, uint64_t size) { simCalled("gameImageSet"); return {}; }
 VH_API uint32_t outfitSave(Ped ped) { simCalled("outfitSave"); return {}; }
 VH_API BOOL outfitApply(Ped ped, uint32_t outfit) { simCalled("outfitApply"); return {}; }
@@ -165,6 +169,8 @@ VH_API BOOL scriptNativeAs(uint32_t threadId, uint64_t native, const uint64_t* a
 VH_API BOOL phoneAppAdd(uint32_t id, uint64_t icon) { simCalled("phoneAppAdd"); return {}; }
 VH_API BOOL phoneAppRemove(uint32_t id) { simCalled("phoneAppRemove"); return {}; }
 VH_API int phoneAppShown(uint32_t id) { simCalled("phoneAppShown"); return {}; }
+VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); return {}; }
+VH_API uint32_t phoneFocusedApp() { simCalled("phoneFocusedApp"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }
