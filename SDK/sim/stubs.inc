@@ -60,12 +60,29 @@ VH_API int thumbGetError(char* out, int cap) { simCalled("thumbGetError"); retur
 VH_API BOOL vehicleHandlingSet(Vehicle vehicle, uint32_t field, float value) { simCalled("vehicleHandlingSet"); return {}; }
 VH_API BOOL vehicleHandlingGet(Vehicle vehicle, uint32_t field, float* out) { simCalled("vehicleHandlingGet"); return {}; }
 VH_API void vehicleHandlingReset(Vehicle vehicle) { simCalled("vehicleHandlingReset"); }
+VH_API BOOL vehicleSirenTraffic(Vehicle vehicle, BOOL on) { simCalled("vehicleSirenTraffic"); return {}; }
 VH_API BOOL pedBoneRotationSet(Ped ped, int boneTag, float x, float y, float z) { simCalled("pedBoneRotationSet"); return {}; }
 VH_API void pedBoneRotationClear(Ped ped, int boneTag) { simCalled("pedBoneRotationClear"); }
 VH_API BOOL pedBoneTransformSet(Ped ped, int boneTag, float tx, float ty, float tz, float sx, float sy, float sz) { simCalled("pedBoneTransformSet"); return {}; }
 VH_API void pedBoneTransformClear(Ped ped, int boneTag) { simCalled("pedBoneTransformClear"); }
 VH_API int cameraViewMode() { simCalled("cameraViewMode"); return {}; }
 VH_API BOOL cameraViewModeSet(int mode) { simCalled("cameraViewModeSet"); return {}; }
+VH_API BOOL weaponStatGet(uint32_t weapon, const char* stat, float* value) { simCalled("weaponStatGet"); return {}; }
+VH_API BOOL weaponStatSet(uint32_t weapon, const char* stat, float value) { simCalled("weaponStatSet"); return {}; }
+VH_API BOOL weaponStatClear(uint32_t weapon, const char* stat) { simCalled("weaponStatClear"); return {}; }
+VH_API int pedAmmo(Ped ped, VhAmmo* out, int cap) { simCalled("pedAmmo"); return {}; }
+VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total) { simCalled("pedAmmoSet"); return {}; }
+VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms) { simCalled("vehiclePedal"); return {}; }
+VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey) { simCalled("itemInfoAdd"); return {}; }
+VH_API BOOL itemInfoRemove(uint32_t key) { simCalled("itemInfoRemove"); return {}; }
+VH_API BOOL itemInfoHas(uint32_t key) { simCalled("itemInfoHas"); return {}; }
+VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like) { simCalled("awardAdd"); return {}; }
+VH_API BOOL awardRemove(uint32_t key) { simCalled("awardRemove"); return {}; }
+VH_API BOOL awardHas(uint32_t key) { simCalled("awardHas"); return {}; }
+VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like) { simCalled("itemPriceAdd"); return {}; }
+VH_API BOOL itemPriceRemove(uint32_t item) { simCalled("itemPriceRemove"); return {}; }
+VH_API BOOL itemPriceHas(uint32_t item) { simCalled("itemPriceHas"); return {}; }
+VH_API int vehicleWheels(Ped vehicle, VhWheel* out, int cap) { simCalled("vehicleWheels"); return {}; }
 VH_API BOOL spawnObject(uint64_t modelKey, Vector3 pos, Object* out) { simCalled("spawnObject"); return {}; }
 VH_API BOOL spawnVehicle(uint64_t modelKey, Vector3 pos, float heading, Vehicle* out) { simCalled("spawnVehicle"); return {}; }
 VH_API BOOL spawnPed(uint64_t modelKey, Vector3 pos, float heading, Ped* out) { simCalled("spawnPed"); return {}; }
@@ -87,10 +104,14 @@ VH_API void uiPictureRestore(uint64_t key) { simCalled("uiPictureRestore"); }
 VH_API BOOL giveWeapon(Ped ped, uint32_t weaponKey) { simCalled("giveWeapon"); return {}; }
 VH_API BOOL giveItem(Ped ped, uint32_t itemKey, int count) { simCalled("giveItem"); return {}; }
 VH_API int itemCount(Ped ped, uint32_t itemKey) { simCalled("itemCount"); return {}; }
+VH_API int wardrobeItems(Ped ped, uint32_t* out, int cap) { simCalled("wardrobeItems"); return {}; }
 VH_API uint32_t itemAwardGrant(uint32_t award) { simCalled("itemAwardGrant"); return {}; }
 VH_API BOOL shopItemAdd(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemAdd"); return {}; }
 VH_API BOOL shopItemRemove(uint32_t shop, uint32_t item, uint32_t category) { simCalled("shopItemRemove"); return {}; }
 VH_API int shopItems(uint32_t shop, uint32_t* out, int cap) { simCalled("shopItems"); return {}; }
+VH_API BOOL wheelItemAdd(uint32_t key) { simCalled("wheelItemAdd"); return {}; }
+VH_API BOOL wheelItemRemove(uint32_t key) { simCalled("wheelItemRemove"); return {}; }
+VH_API BOOL wheelItemHas(uint32_t key) { simCalled("wheelItemHas"); return {}; }
 VH_API int streamFiles(uint32_t type, VhStreamFile* out, int cap) { simCalled("streamFiles"); return {}; }
 VH_API int worldGetAll(int kind, Entity* out, int cap) { simCalled("worldGetAll"); return {}; }
 VH_API BOOL poolCapacity(int kind, int* used, int* max) { simCalled("poolCapacity"); return {}; }
@@ -131,11 +152,25 @@ VH_API int textLabelGet(uint32_t label, char* out, int cap) { simCalled("textLab
 VH_API int pauseRowAdd(const char* label, const char* text, VhPauseRowFn fn, void* ctx) { simCalled("pauseRowAdd"); return {}; }
 VH_API BOOL pauseRowRemove(int id) { simCalled("pauseRowRemove"); return {}; }
 VH_API BOOL pauseRowInfo(int id, VhPauseRowInfo* out) { simCalled("pauseRowInfo"); return {}; }
+VH_API BOOL pauseRowPass(int id, BOOL pass) { simCalled("pauseRowPass"); return {}; }
 VH_API int alertOpen(const char* heading, const char* body, const char* buttons) { simCalled("alertOpen"); return {}; }
 VH_API BOOL alertUpdate(int id, const char* heading, const char* body, const char* buttons) { simCalled("alertUpdate"); return {}; }
 VH_API int alertPoll(int id) { simCalled("alertPoll"); return {}; }
 VH_API int alertState(int id) { simCalled("alertState"); return {}; }
 VH_API BOOL alertClose(int id) { simCalled("alertClose"); return {}; }
+VH_API int settingsSectionAdd(const char* label) { simCalled("settingsSectionAdd"); return {}; }
+VH_API BOOL settingsSectionRemove(int id) { simCalled("settingsSectionRemove"); return {}; }
+VH_API int settingsRowAdd(int section, const char* label, VhSettingsRowFn fn, void* ctx) { simCalled("settingsRowAdd"); return {}; }
+VH_API BOOL settingsRowRemove(int id) { simCalled("settingsRowRemove"); return {}; }
+VH_API int animSceneMake(uint32_t scene, const float* origin) { simCalled("animSceneMake"); return {}; }
+VH_API BOOL animSceneRelease(int id) { simCalled("animSceneRelease"); return {}; }
+VH_API BOOL animSceneBind(int id, uint32_t entry, Entity entity) { simCalled("animSceneBind"); return {}; }
+VH_API BOOL animSceneStart(int id) { simCalled("animSceneStart"); return {}; }
+VH_API BOOL animSceneEnter(int id, Ped ped, uint32_t entry) { simCalled("animSceneEnter"); return {}; }
+VH_API int animSceneState(int id, uint32_t* state) { simCalled("animSceneState"); return {}; }
+VH_API BOOL animSceneSet(int id, uint32_t var, int kind, double value) { simCalled("animSceneSet"); return {}; }
+VH_API BOOL animSceneGet(int id, uint32_t var, int kind, double* out) { simCalled("animSceneGet"); return {}; }
+VH_API int animSceneList(int* out, int cap) { simCalled("animSceneList"); return {}; }
 VH_API int textureSwapAdd(const char* store, uint64_t offset, uint32_t storedSize, uint32_t size, const void* bytes) { simCalled("textureSwapAdd"); return {}; }
 VH_API BOOL textureSwapRemove(int id) { simCalled("textureSwapRemove"); return {}; }
 VH_API int textureReplace(const char* store, uint64_t key, const char* png) { simCalled("textureReplace"); return {}; }
@@ -149,6 +184,7 @@ VH_API int pedWorn(Ped ped, VhWornPiece* out, int cap) { simCalled("pedWorn"); r
 VH_API BOOL pedWornRemove(Ped ped, uint32_t item) { simCalled("pedWornRemove"); return {}; }
 VH_API BOOL pedWornRemoveCategories(Ped ped, const uint32_t* categories, int count) { simCalled("pedWornRemoveCategories"); return {}; }
 VH_API int pedWornKeys(Ped ped, VhWornKey* out, int cap) { simCalled("pedWornKeys"); return {}; }
+VH_API BOOL pedWornEquip(Ped ped, const uint8_t* key) { simCalled("pedWornEquip"); return {}; }
 VH_API int pedBody(Ped ped, VhBodyControl* out, int cap) { simCalled("pedBody"); return {}; }
 VH_API BOOL pedBodySet(Ped ped, uint32_t id, float value) { simCalled("pedBodySet"); return {}; }
 VH_API BOOL timecycleSet(uint32_t modifier, float strength) { simCalled("timecycleSet"); return {}; }
@@ -193,6 +229,13 @@ VH_API int phoneHomeApps(uint32_t* out, int cap) { simCalled("phoneHomeApps"); r
 VH_API int phoneHomeStatus(uint32_t* ids, uint32_t* flags, int cap) { simCalled("phoneHomeStatus"); return {}; }
 VH_API int phoneHomeGeneration() { simCalled("phoneHomeGeneration"); return {}; }
 VH_API uint32_t phoneFocusedApp() { simCalled("phoneFocusedApp"); return {}; }
+VH_API int phoneThreads(VhPhoneThread* out, int cap) { simCalled("phoneThreads"); return {}; }
+VH_API int phoneMessages(uint32_t thread, uint32_t* out, int cap) { simCalled("phoneMessages"); return {}; }
+VH_API int phoneMessageState(uint32_t message) { simCalled("phoneMessageState"); return {}; }
+VH_API int phoneContacts(VhPhoneContact* out, int cap) { simCalled("phoneContacts"); return {}; }
+VH_API int phoneSims(VhPhoneSim* out, int cap) { simCalled("phoneSims"); return {}; }
+VH_API int phoneSimThreads(uint32_t sim, uint32_t* out, int cap) { simCalled("phoneSimThreads"); return {}; }
+VH_API int phoneReminders(VhPhoneReminder* out, int cap) { simCalled("phoneReminders"); return {}; }
 VH_API BOOL phoneScreenShow(int layer) { simCalled("phoneScreenShow"); return {}; }
 VH_API BOOL phoneScreenOpen() { simCalled("phoneScreenOpen"); return {}; }
 VH_API int audioPlay(const wchar_t* path, float volume, BOOL loop) { simCalled("audioPlay"); return {}; }
