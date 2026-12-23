@@ -77,11 +77,31 @@ VH_API void blockGameInput(uint32_t what);
 // Keeps one key (a virtual-key code) from the game for this frame; call it every frame, per key, as above. Other keys
 // still reach the game. Since ViceHook 0.9.0 (ViceMenu keeps its own keys from the game with it).
 VH_API void blockGameKey(int vk);
+// Keeps the pad buttons, triggers and sticks in MASK from the game for this frame: call it every frame you need it, from
+// any thread, as blockGameInput. The rest of the pad still reaches the game, and getPadState still sees all of it. Read the
+// pad with getPadState: a plugin's own XInputGetState call gets the cut pad, as the game does. MASK:
+// XINPUT_GAMEPAD_* bits and the VH_PADMASK_* below. OWNER is the name the log and the console's "pad HOLDS" show, null
+// for the module's file name. The masks of every owner add up; one that stops calling gives back only its own. A plugin
+// that is unloaded or faults has let go by the next frame, and so does a script in a longer WAIT.
+// A button or trigger still down when its hold ends reaches the game with its next press, a stick at once.
+// START can't be held, so the pause menu always opens: a MASK with it holds the rest and the log says so. FALSE when
+// nothing is held: a bit this ViceHook doesn't know (the whole call is refused), START alone, or 0.
+// The pads it works on are those the layer reads through XInput or SDL 3 (larp). One the layer reads straight from its
+// HID reports or through GameInput still reaches the game. The player can turn every hold off with "pad FREE" in the
+// console or [input] pad_holds=0 in ViceHook.ini; the call answers the same then.
+// For a combo (LB and RS) without losing LB: hold RS while getPadState has LB down, and LB while it has RS down.
+// Since 0.31.0 (GetProcAddress for older ones).
+#define VH_PADMASK_LT 0x10000
+#define VH_PADMASK_RT 0x20000
+#define VH_PADMASK_LEFT_STICK 0x40000
+#define VH_PADMASK_RIGHT_STICK 0x80000
+VH_API BOOL holdGamePad(HMODULE module, const char* owner, uint32_t mask);
 // The text a press of key VK (a virtual-key code, as a KeyboardHandler gets it) types with the Shift, Ctrl and Alt keys
-// held now, AltGr included, in the calling thread's keyboard layout: what ViceHook's console inserts. UTF-8 into OUT,
-// cut to CAP bytes at a whole character; returns the whole length, 0 for a key that types nothing (F1, the arrows,
-// Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0
-// (GetProcAddress for older ones).
+// held now, AltGr included: what ViceHook's console inserts. Since 0.31.0 it uses the keyboard layout of the game's
+// window, before that the calling thread's. UTF-8 into OUT, cut to CAP bytes at a whole character; returns the whole
+// length, 0 for a key that types nothing (F1, the arrows, Enter, Backspace, Ctrl+C, a dead key, a pad button) and for a
+// VK above 255. Caps Lock is not read, and dead keys don't combine. Any thread. Since ViceHook 0.10.0 (GetProcAddress
+// for older ones).
 VH_API int keyToText(DWORD vk, char* out, int cap);
 // Every pad ViceHook reads, merged: XInput pads (Xbox pads, and anything
 // DS4Windows or Steam shows as one) and, under a layer that reads controllers
@@ -504,7 +524,8 @@ VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
 // (getHookFeature "itemInfoAdd") or when it can't swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy and nothing is touched
 // until the first call. It only makes the item known: its model and textures, its place in the wardrobe and its price are not set. itemInfoRemove takes one back out; a plugin reload
 // puts every item and the game's own table back. Each table ViceHook publishes stays in memory until the game closes (items the game makes from one point into it), about 2.8 MB a swap, so a
-// session allows 40 swaps; after that itemInfoAdd says FALSE.
+// session allows 40 swaps; after that itemInfoAdd says FALSE. It also says FALSE while the game's item catalogue is still loading: try again once the game is loaded. If the game loads the catalogue
+// again, added items, awards and prices are gone: add them again.
 VH_API BOOL itemInfoAdd(uint32_t newKey, uint32_t cloneKey);
 // Takes out an item itemInfoAdd made (TRUE), the game's own table when none is left. FALSE for a key itemInfoAdd didn't make. Script thread.
 VH_API BOOL itemInfoRemove(uint32_t key);
@@ -516,7 +537,7 @@ VH_API BOOL itemInfoHas(uint32_t key);
 // with itemAwardGrant(NEWKEY); the game's own grant then puts ITEM in the wardrobe. Script thread. TRUE when the game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game
 // already has, an ITEM the game's item table doesn't have, a LIKE no award gives, a build ViceHook can't find the game's code in (getHookFeature "awardAdd") or when the table can't be swapped in;
 // ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy, never freed, and nothing is touched until the first call. A made item does not survive a save and a load (the game drops an item
-// it doesn't know when it loads, so grant it again each session). awardRemove takes one out; a plugin reload puts the game's own table back.
+// it doesn't know when it loads, so grant it again each session). awardRemove takes one out; a plugin reload puts the game's own table back. FALSE while the item catalogue is still loading (see itemInfoAdd).
 VH_API BOOL awardAdd(uint32_t newKey, uint32_t item, uint32_t like);
 // Takes out an award awardAdd made (TRUE), the game's own table when none is left. FALSE for a key awardAdd didn't make. Script thread.
 VH_API BOOL awardRemove(uint32_t key);
@@ -527,7 +548,7 @@ VH_API BOOL awardHas(uint32_t key);
 // item the game knows (one of its own, or one itemInfoAdd made). Script thread. TRUE when the game's own lookup finds a price for ITEM afterwards; FALSE for a key of 0, an ITEM the game already has a price for,
 // a LIKE it has none for, a build ViceHook can't find the game's code in (getHookFeature "itemPriceAdd"), when this session has swapped the table too often already (the item table's budget) or when it can't
 // swap the table in; ViceHook.log says why. The game's table isn't written: ViceHook publishes a bigger copy of the first table, never freed, and nothing is touched until the first call. It only makes the
-// price known: the store's list (shopItemAdd) and the fit check are separate. itemPriceRemove takes one out; a plugin reload puts the game's own table back.
+// price known: the store's list (shopItemAdd) and the fit check are separate. itemPriceRemove takes one out; a plugin reload puts the game's own table back. FALSE while the item catalogue is still loading (see itemInfoAdd).
 VH_API BOOL itemPriceAdd(uint32_t item, uint32_t like);
 // Takes out a price itemPriceAdd made (TRUE), the game's own table when none is left. FALSE for an item itemPriceAdd didn't make. Script thread.
 VH_API BOOL itemPriceRemove(uint32_t item);
@@ -717,8 +738,9 @@ VH_API int scriptSpawnCounts(VhScriptSpawns* out, int cap);
 // the sound files in FOLDER (WAV, MP3, FLAC, WMA, M4A, AAC; by name) one after another with audioPlay; the game itself
 // plays nothing on it. radioStationTune puts the player's car radio on a station (the game's or ours; 0 gives the car
 // its own choice back); radioStationNow: the station the player's radio plays, 0 for none. A plugin's stations go when
-// it is unloaded. Script thread. Since 0.24.0. A station's files play only while the radio is switched on
-// (since 0.27.0; before that they also played with it off). radioStationNow is the selected station, on or off.
+// it is unloaded, and the car gets its own station back if that plugin tuned it (since 0.31.0). Script thread. Since
+// 0.24.0. A station's files play only while the radio is switched on (since 0.27.0; before that they also played with it
+// off). radioStationNow is the selected station, on or off.
 VH_API uint32_t radioStationAdd(const char* id, const char* name, const wchar_t* folder);
 VH_API BOOL radioStationRemove(uint32_t station);
 VH_API BOOL radioStationIcon(uint32_t station, uint64_t icon);
@@ -1163,7 +1185,7 @@ VH_API int autosaveRunning();
 // atomic, or a lock held only for a copy). It must return at once: no natives (refused there, nothing happens), no
 // waiting, no locks a script fiber holds for long. It must not write through ARGS, RET or the pointers in them. A
 // watcher that faults is dropped (logged). Up to four watchers per native; the same one twice is one. FALSE when the
-// native is unknown, is PLAYER_PED_ID (ViceHook's own hook), or can't be hooked. A reload forgets every watcher:
+// native is unknown, is PLAYER_PED_ID (ViceHook's own tick), or can't be hooked. A reload forgets every watcher:
 // register again from ScriptMain. Script thread only (from a script fiber; off it FALSE). Since ViceHook 0.10.0 (GetProcAddress for
 // older ones).
 typedef void (*NativeWatcher)(uint64_t id, const uint64_t* args, int argc, const uint64_t* ret);
@@ -1379,7 +1401,8 @@ VH_API bool gameStoryKnown();
 // has started: the answer is 0 for those exports before ViceHook has searched the game. Any thread. Since ViceHook
 // 0.12.0 (GetProcAddress for older ones).
 VH_API int getHookFeature(const char* name);
-// ViceHook's own version, 0xMMmmpp.
+// ViceHook's own version, 0xMMmmpp. Check for the oldest version you need and don't refuse newer ones. To know whether
+// a single function works, use getHookFeature.
 VH_API uint32_t getHookVersion();
 // Writes a line to ViceHook.log.
 VH_API void logLine(const char* utf8);
@@ -1395,9 +1418,10 @@ VH_API BOOL memWrite(void* address, const void* in, size_t size);
 // Hooks: hookInstall puts DETOUR in front of the function at TARGET (MinHook's inline detour) and sets *ORIGINAL to a
 // pointer that calls the function as it was. With EXPECTED (up to 64 bytes) the hook is made only when the bytes at
 // TARGET are those: a check that the game build is the one the plugin knows. Returns an id over 0, or 0: refused
-// while ViceHook stands down, a bad argument, the bytes differ, or TARGET is already hooked through this function.
-// hookRemove takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any
-// thread. patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
+// while ViceHook stands down, a bad argument, the bytes differ, TARGET is already hooked through this function, or it
+// is PLAYER_PED_ID (ViceHook's tick runs inside it: loop with WAIT(0) in a script to run code each frame). hookRemove
+// takes one away. A plugin's hooks are removed when it is unloaded (a reload), before its DLL goes. Any thread.
+// patternFind looks for PATTERN ("48 8B 05 ? ? ? ? C3": two hex digits a byte, ? or ?? for any byte, at least
 // 4 fixed bytes, at most 256) in the game image's code and returns the first match, or null; COUNT (may be null) gets
 // how many (up to 16). getGameImage gives the game image's start and, in SIZE, its size. Since ViceHook 0.12.0.
 VH_API int hookInstall(HMODULE module, void* target, void* detour, void** original, const void* expected, int expectedSize);
@@ -1521,8 +1545,8 @@ VH_API int getHookBuild(char* out, int cap);
 // can't be written. Any thread. The console's `bundle` does the same. Since 0.21.0.
 VH_API BOOL supportBundle(char* outPath, int cap);
 
-// ViceHook's own keys: VH_KEY_CONSOLE (` unless changed) opens the console, VH_KEY_RELOAD (Insert unless changed)
-// reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
+// ViceHook's own keys: VH_KEY_CONSOLE (the key left of 1 on most keyboards unless changed) opens the console,
+// VH_KEY_RELOAD (Insert unless changed) reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
 // -1 for an unknown `which`. setHookKey: vk 0 takes the key away; saved in ViceHook.ini beside ViceHook.dll ([keys]
 // console_key, reload_key), so it holds from the next start's first frame too. FALSE for a mouse or pad button, or the
 // other one's key. requestPluginReload: the plugins reload after this frame's scripts (the calling plugin too), as
