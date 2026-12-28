@@ -590,6 +590,14 @@ VH_API BOOL pedAmmoSet(Ped ped, uint32_t weapon, int rounds, int total);
 #define VH_PEDAL_GAS 0
 #define VH_PEDAL_BRAKE 1
 VH_API BOOL vehiclePedal(Ped vehicle, int pedal, float value, int ms);
+// The strength of the world's gravity, in m/s2 (since 0.37.0). The game's own is 9.8, and gravitySet takes 1.6 to 9.8. SET_GRAVITY_LEVEL does nothing on build 1.0.2.1; this goes through the
+// function the game's physics uses. MODULE is your
+// plugin's. The last plugin that set it holds it. gravityReset puts 9.8 back, only for the plugin that holds it.
+// Both: script thread. TRUE when it is in, or goes in within the next frames (it waits while the game loads a car). FALSE for a bad argument, or on a build where ViceHook can't find the game's
+// code (getHookFeature "gravitySet"). gravityGet is the strength now, whoever set it, 0 when ViceHook can't tell. Any thread.
+VH_API BOOL gravitySet(HMODULE module, float strength);
+VH_API BOOL gravityReset(HMODULE module);
+VH_API float gravityGet();
 // Gives the game an item it didn't have, as a copy of another item's info (since 0.29.2). NEWKEY is the joaat of the new item's id, CLONEKEY the id of an item the game has (a
 // clothing piece, say): the new item is that item's record under the new key, so the game's own lookup finds it. giveItem does not give the player such an item: the game's give is a weapon give and turns it down (seen on 1.0.2.1 for copies of a weapon, a clothing piece and cash); give it through an award (awardAdd, itemAwardGrant). Script thread. TRUE when the
 // game's own lookup finds NEWKEY afterwards; FALSE for a key of 0, a NEWKEY the game already has, a CLONEKEY it doesn't, a build ViceHook can't find the game's code in
@@ -1770,7 +1778,7 @@ VH_API int getHookBuild(char* out, int cap);
 VH_API BOOL supportBundle(char* outPath, int cap);
 
 // ViceHook's own keys: VH_KEY_CONSOLE (the key left of 1 on most keyboards unless changed) opens the console,
-// VH_KEY_RELOAD (Insert unless changed) reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
+// VH_KEY_RELOAD (Insert unless changed; since 0.37.0, none while VISE runs unless changed) reloads every plugin. Their presses never reach keyboardHandler. getHookKey: the key's virtual-key code, 0 for none,
 // -1 for an unknown `which`. setHookKey: vk 0 takes the key away; saved in ViceHook.ini beside ViceHook.dll ([keys]
 // console_key, reload_key), so it holds from the next start's first frame too. FALSE for a mouse or pad button, or the
 // other one's key. requestPluginReload: the plugins reload after this frame's scripts (the calling plugin too), as
@@ -1804,9 +1812,9 @@ VH_API BOOL gameInView();
 //   NOT_READY   nothing says yet that the player is in the world: early in the start, or no frame for 250 ms
 // Leave out what your mod doesn't mind: (gameState(nullptr) & ~VH_STATE_PHONE) == 0. No script runs with the pause menu
 // up: there a thread of your own gets PAUSED and NOT_READY, and MAP and PAUSE_MENU can't be told. Call
-// phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that. MAP, PAUSE_MENU, PAUSED,
-// SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code: no test run has seen them on yet. Among the
-// things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
+// phoneScreenOpen once first: PHONE is told from the first time the phone is opened after that.
+// SWITCHING, CUTSCENE and SHOP_MENU come from reading the game's code. We haven't checked them in a test run yet. Among
+// the things it never says: that a mission took the controls away, and that the player stands in a shop with no menu open.
 // The states are read once a frame, from the first call on. Any thread. Since 0.32.0.
 #define VH_STATE_LOADING 1u
 #define VH_STATE_FADED_OUT 2u
